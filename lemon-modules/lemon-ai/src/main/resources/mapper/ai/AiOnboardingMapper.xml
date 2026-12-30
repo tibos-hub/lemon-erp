@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lemon.erp.modules.ai.mapper.AiOnboardingMapper">
+
+    <select id="selectCompany" resultType="com.lemon.erp.modules.ai.mapper.AiOnboardingMapper$CompanySnapshot">
+        SELECT name, tax_no AS taxNo, taxpayer_type AS taxpayerType, accounting_standard AS accountingStandard
+        FROM sys_company
+        LIMIT 1
+    </select>
+
+    <select id="countDepts" resultType="long">
+        SELECT COUNT(1) FROM sys_dept
+    </select>
+
+    <select id="countUsers" resultType="long">
+        SELECT COUNT(1) FROM sys_user
+    </select>
+
+    <select id="countWarehouses" resultType="long">
+        SELECT COUNT(1) FROM wms_warehouse
+    </select>
+
+    <select id="countMaterials" resultType="long">
+        SELECT COUNT(1) FROM wms_material
+    </select>
+
+    <select id="countSuppliers" resultType="long">
+        SELECT COUNT(1) FROM scm_supplier
+    </select>
+
+    <select id="countCustomers" resultType="long">
+        SELECT COUNT(1) FROM scm_customer
+    </select>
+
+    <select id="countBoms" resultType="long">
+        SELECT COUNT(1) FROM mes_bom
+    </select>
+
+    <select id="countAccounts" resultType="long">
+        SELECT COUNT(1) FROM fin_account
+    </select>
+
+    <select id="countCashAccounts" resultType="long">
+        SELECT COUNT(1) FROM fin_cash_account
+    </select>
+
+    <select id="countStocks" resultType="long">
+        SELECT COUNT(1) FROM wms_stock
+    </select>
+
+    <select id="countPublishedWorkflows" resultType="long">
+        SELECT COUNT(1) FROM wf_model WHERE version IS NOT NULL
+    </select>
+</mapper>

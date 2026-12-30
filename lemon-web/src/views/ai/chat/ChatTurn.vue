@@ -33,6 +33,20 @@
         </div>
       </template>
 
+      <!-- 界面动作卡片（自动跳页 / 单据预填 / 当前表单回填） -->
+      <div v-if="turn.actions?.length" class="action-cards">
+        <div v-for="(act, idx) in turn.actions" :key="idx" class="action-card">
+          <CompassOutlined v-if="act.type === 'NAVIGATE'" class="action-icon" />
+          <FormOutlined v-else class="action-icon" />
+          <div class="action-info">
+            <div class="action-title">{{ actionLabel(act) }}</div>
+            <div v-if="act.path" class="sub-text">{{ act.path }}</div>
+          </div>
+          <a-tag v-if="act.executed" color="success" :bordered="false">{{ $t('ai.copilot.actionDone') }}</a-tag>
+          <a-button size="small" type="link" @click="$emit('run-action', act)">{{ $t('ai.copilot.actionRun') }}</a-button>
+        </div>
+      </div>
+
       <!-- 回答 -->
       <div v-if="turn.content" class="markdown" v-html="html"></div>
       <div v-else-if="turn.streaming && !runningStep" class="thinking"><LoadingOutlined /> {{ $t('ai.chat.thinking') }}</div>
@@ -48,21 +62,30 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { CheckCircleOutlined, CloseCircleOutlined, LoadingOutlined, RobotOutlined } from '@ant-design/icons-vue'
+import { useI18n } from 'vue-i18n'
+import { CheckCircleOutlined, CloseCircleOutlined, CompassOutlined, FormOutlined, LoadingOutlined, RobotOutlined } from '@ant-design/icons-vue'
 import { renderMarkdown } from '@/utils/markdown'
 import ToolDataTable from './ToolDataTable.vue'
 
 /**
- * 一次回答：查询过程（可折叠）、工具数据表格、Markdown 渲染的回答（经 DOMPurify 清理）
+ * 一次回答：查询过程（可折叠）、工具数据表格、界面动作卡片、Markdown 渲染的回答（经 DOMPurify 清理）
  *
- * turn: { content, steps: [{ key, tool, label, status, arguments, messageId, data, total, truncated, error, running, open, loading }],
- *         streaming, error, cancelled, tokens, estimated }
+ * turn: { content, steps: [...], actions: [...], streaming, error, cancelled, tokens, estimated }
  */
 const props = defineProps({ turn: { type: Object, required: true } })
-defineEmits(['toggle-data'])
+defineEmits(['toggle-data', 'run-action'])
 
+const { t } = useI18n()
 const html = computed(() => renderMarkdown(props.turn.content))
 const runningStep = computed(() => props.turn.steps.find((s) => s.running))
+
+function actionLabel(act) {
+  const title = act.title || act.path || act.form || ''
+  if (act.type === 'NAVIGATE') return t('ai.copilot.actionNavigate', { title })
+  if (act.type === 'OPEN_CREATE_PREFILL') return t('ai.copilot.actionPrefill', { title })
+  if (act.type === 'FILL_CURRENT_FORM') return t('ai.copilot.actionFill', { title })
+  return title
+}
 // 回答过程中展开查询过程，结束后默认收起
 const processOpen = ref(props.turn.streaming ? ['p'] : [])
 watch(
@@ -158,6 +181,33 @@ watch(
 }
 .error {
   margin-top: 8px;
+}
+.action-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+.action-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-hover);
+}
+.action-icon {
+  color: var(--app-primary);
+  font-size: 16px;
+}
+.action-info {
+  flex: 1;
+  min-width: 0;
+}
+.action-title {
+  font-size: 13px;
+  font-weight: 500;
 }
 .meta {
   margin-top: 4px;

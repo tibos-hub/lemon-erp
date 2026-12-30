@@ -2,6 +2,7 @@ package com.lemon.erp.modules.ai.service;
 
 import com.lemon.erp.common.exception.BizException;
 import com.lemon.erp.common.i18n.Messages;
+import com.lemon.erp.framework.ai.AiUiAction;
 import com.lemon.erp.modules.ai.AiProperties;
 import com.lemon.erp.modules.ai.client.LlmMessage;
 import com.lemon.erp.modules.ai.client.LlmRequest;
@@ -10,6 +11,7 @@ import com.lemon.erp.modules.ai.client.LlmStreamListener;
 import com.lemon.erp.modules.ai.client.LlmTool;
 import com.lemon.erp.modules.ai.client.LlmToolCall;
 import com.lemon.erp.modules.ai.client.LlmUsage;
+import com.lemon.erp.modules.ai.dto.AiPageContext;
 import com.lemon.erp.modules.ai.entity.AiConversation;
 import com.lemon.erp.modules.ai.entity.AiMessage;
 import com.lemon.erp.modules.ai.model.AiFeature;
@@ -87,6 +89,13 @@ public class AiChatStreamService {
      * 发送提问并返回 SSE 流。会话不存在、AI 不可用、本月用量已达上限时直接抛出异常（返回普通 JSON 错误）
      */
     public SseEmitter send(Long conversationId, String content) {
+        return send(conversationId, content, null);
+    }
+
+    /**
+     * 发送提问并附带当前前端页面上下文，返回 SSE 流（支持 {@code action} 事件触发前端跳转与自动填表）
+     */
+    public SseEmitter send(Long conversationId, String content, AiPageContext pageContext) {
         AiConversation conversation = chatService.requireOwn(conversationId);
         modelService.requireAvailable(AiFeature.CHAT);
         // 先判断是否还能排队，避免保存了提问却没有回答
@@ -95,7 +104,7 @@ public class AiChatStreamService {
         }
         AiMessage question = chatService.addUserMessage(conversation, content.trim());
         SseEmitter emitter = new SseEmitter(props.getStreamTimeout().toMillis());
-        Run run = new Run(conversation.getId(), emitter);
+        Run run = new Run(conversation.getId(), emitter, pageContext);
         emitter.onCompletion(run::cancel);
         emitter.onTimeout(run::cancel);
         emitter.onError(e -> run.cancel());
@@ -119,11 +128,13 @@ public class AiChatStreamService {
 
         private final Long conversationId;
         private final SseEmitter emitter;
+        private final AiPageContext pageContext;
         private final AtomicBoolean cancelled = new AtomicBoolean();
 
-        Run(Long conversationId, SseEmitter emitter) {
+        Run(Long conversationId, SseEmitter emitter, AiPageContext pageContext) {
             this.conversationId = conversationId;
             this.emitter = emitter;
+            this.pageContext = pageContext;
         }
 
         void cancel() {
@@ -142,6 +153,7 @@ public class AiChatStreamService {
 
         @Override
         public void run() {
+            AiChatContext.set(pageContext);
             try {
                 answer();
             } catch (BizException e) {
@@ -150,6 +162,7 @@ public class AiChatStreamService {
                 log.error("AI 问数失败，会话 {}", conversationId, e);
                 send("error", objectMapper.createObjectNode().put("message", Messages.get("ai.error.unexpected")));
             } finally {
+                AiChatContext.clear();
                 try {
                     emitter.complete();
                 } catch (RuntimeException e) {
@@ -161,7 +174,7 @@ public class AiChatStreamService {
         private void answer() {
             List<LlmTool> tools = toolRegistry.llmTools();
             List<LlmMessage> messages = new ArrayList<>();
-            messages.add(LlmMessage.system(prompts.chatSystem(!tools.isEmpty())));
+            messages.add(LlmMessage.system(prompts.chatSystem(!tools.isEmpty(), pageContext)));
             messages.addAll(chatService.history(conversationId, props.getHistoryMessages()));
             LlmUsage total = LlmUsage.ZERO;
             for (int round = 1; ; round++) {
@@ -206,6 +219,9 @@ public class AiChatStreamService {
                     data.put("truncated", outcome.truncated());
                     data.put("error", outcome.error());
                     send("data", data);
+                    for (AiUiAction action : outcome.actions()) {
+                        send("action", (ObjectNode) objectMapper.valueToTree(action));
+                    }
                     messages.add(LlmMessage.tool(call.id(), outcome.modelJson()));
                 }
                 if (isCancelled()) {

@@ -12,7 +12,16 @@ import java.util.List;
  * @param total     符合条件的总行数（不知道时为 null）
  * @param truncated 是否只返回了部分数据
  */
-public record AiToolResult(Object data, Long total, boolean truncated) {
+public record AiToolResult(Object data, Long total, boolean truncated, List<AiUiAction> actions) {
+
+    public AiToolResult {
+        actions = actions == null ? List.of() : List.copyOf(actions);
+    }
+
+    /** 兼容既有 3 参构造：不含界面动作 */
+    public AiToolResult(Object data, Long total, boolean truncated) {
+        this(data, total, truncated, List.of());
+    }
 
     /** 列表结果：超过上限时截断 */
     public static AiToolResult rows(List<?> rows) {
@@ -27,13 +36,23 @@ public record AiToolResult(Object data, Long total, boolean truncated) {
     public static AiToolResult rows(List<?> rows, Long total) {
         long count = total == null ? rows.size() : total;
         if (rows.size() > AiTool.MAX_ROWS) {
-            return new AiToolResult(List.copyOf(rows.subList(0, AiTool.MAX_ROWS)), count, true);
+            return new AiToolResult(List.copyOf(rows.subList(0, AiTool.MAX_ROWS)), count, true, List.of());
         }
-        return new AiToolResult(rows, count, count > rows.size());
+        return new AiToolResult(rows, count, count > rows.size(), List.of());
     }
 
     /** 单个对象（汇总指标等），不截断 */
     public static AiToolResult of(Object data) {
-        return new AiToolResult(data, null, false);
+        return new AiToolResult(data, null, false, List.of());
+    }
+
+    /** 单个对象并附带下发给前端的界面动作指令 */
+    public static AiToolResult withActions(Object data, List<AiUiAction> actions) {
+        return new AiToolResult(data, null, false, actions);
+    }
+
+    /** 单个对象并附带单个前端界面动作指令 */
+    public static AiToolResult withAction(Object data, AiUiAction action) {
+        return new AiToolResult(data, null, false, action == null ? List.of() : List.of(action));
     }
 }

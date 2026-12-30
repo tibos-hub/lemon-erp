@@ -154,7 +154,8 @@ import { useColumns } from '@/composables/useColumns'
 import TableActions from '@/components/common/TableActions.vue'
 import { actionColumn } from '@/components/common/tableActions'
 import { useDict } from '@/composables/useDict'
-import { useFormDrawer } from '@/composables/useFormDrawer'
+import { asPrefilled, useFormDrawer } from '@/composables/useFormDrawer'
+import { useCopilotForm } from '@/composables/useCopilotForm'
 import { useTable } from '@/composables/useTable'
 import { useUserStore } from '@/store/user'
 import { toOptions } from '@/utils/dict'
@@ -241,6 +242,35 @@ const drawer = useFormDrawer({
   onSuccess: load
 })
 const { formRef, form } = drawer
+
+useCopilotForm({
+  key: 'wms-warehouse',
+  title: () => t('wms.warehouse.createTitle'),
+  fields: () => [
+    { name: 'code', label: t('wms.warehouse.code'), type: 'string', required: true },
+    { name: 'name', label: t('wms.warehouse.name'), type: 'string', required: true },
+    {
+      name: 'type',
+      label: t('wms.warehouse.type'),
+      type: 'enum',
+      options: (dict.wms_warehouse_type || []).map((d) => ({ value: String(d.value), label: d.label }))
+    },
+    { name: 'contact', label: t('wms.warehouse.contact'), type: 'string' },
+    { name: 'phone', label: t('wms.warehouse.phone'), type: 'string' },
+    { name: 'address', label: t('wms.warehouse.address'), type: 'string' },
+    { name: 'sort', label: t('common.field.sort'), type: 'integer' },
+    { name: 'remark', label: t('common.field.remark'), type: 'string' }
+  ],
+  values: () => form.value,
+  isOpen: () => drawer.open.value,
+  apply: async (fields) => {
+    if (!drawer.open.value) {
+      await asPrefilled(() => drawer.openCreate(fields))
+    } else {
+      Object.assign(form.value, fields)
+    }
+  }
+})
 
 const toLocations = (record) => router.push({ path: '/wms/location', query: { warehouseId: record.id } })
 

@@ -14,7 +14,7 @@ export default defineConfig({
     proxy: {
       // 后端 context-path 为 /api，直接转发
       '/api': {
-        target: 'http://localhost:8080',
+        target: 'http://43.136.114.111:8080',
         changeOrigin: true,
         // 附带 X-Forwarded-For，后端据此记录真实客户端 IP（生产环境由 Nginx 等代理负责）
         xfwd: true

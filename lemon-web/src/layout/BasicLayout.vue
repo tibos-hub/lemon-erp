@@ -58,6 +58,7 @@
       </div>
     </a-layout>
     <SettingDrawer v-model:open="settingsOpen" />
+    <AiCopilotDrawer />
     <Watermark />
   </a-layout>
 </template>
@@ -72,6 +73,7 @@ import HeaderBar from './components/HeaderBar.vue'
 import TabsBar from './components/TabsBar.vue'
 import ModuleRail from './components/ModuleRail.vue'
 import SettingDrawer from './components/settings/SettingDrawer.vue'
+import AiCopilotDrawer from '@/components/ai/AiCopilotDrawer.vue'
 import { useModuleNav } from './useModuleNav'
 
 const appStore = useAppStore()

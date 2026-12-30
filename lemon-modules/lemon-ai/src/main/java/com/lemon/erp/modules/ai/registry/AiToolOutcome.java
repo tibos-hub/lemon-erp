@@ -1,6 +1,9 @@
 package com.lemon.erp.modules.ai.registry;
 
+import com.lemon.erp.framework.ai.AiUiAction;
 import tools.jackson.databind.JsonNode;
+
+import java.util.List;
 
 /**
  * 一次工具调用的结果
@@ -13,9 +16,19 @@ import tools.jackson.databind.JsonNode;
  * @param truncated 是否截断
  * @param error     失败原因（当前语言），成功时为 null
  * @param modelJson 回传给模型的 JSON：{data, total, truncated, note} 或 {error}
+ * @param actions   需下发给前端执行的界面动作指令（如跳转页面、预填表单）
  */
 public record AiToolOutcome(String tool, String label, String arguments, JsonNode data, Long total, boolean truncated,
-                            String error, String modelJson) {
+                            String error, String modelJson, List<AiUiAction> actions) {
+
+    public AiToolOutcome {
+        actions = actions == null ? List.of() : List.copyOf(actions);
+    }
+
+    public AiToolOutcome(String tool, String label, String arguments, JsonNode data, Long total, boolean truncated,
+                         String error, String modelJson) {
+        this(tool, label, arguments, data, total, truncated, error, modelJson, List.of());
+    }
 
     public boolean failed() {
         return error != null;

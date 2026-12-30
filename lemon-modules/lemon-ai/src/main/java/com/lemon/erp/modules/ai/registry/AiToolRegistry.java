@@ -91,14 +91,15 @@ public class AiToolRegistry extends AiRegistry<AiTool> {
             out.put("note", Messages.get("ai.prompt.truncated", AiTool.MAX_ROWS, result.total() == null ? "" : result.total()));
         }
         return new AiToolOutcome(call.name(), label, call.arguments(), data, result.total(), result.truncated(), null,
-                objectMapper.writeValueAsString(out));
+                objectMapper.writeValueAsString(out), result.actions());
     }
 
     private static AiToolResult normalize(Object value) {
         if (value instanceof AiToolResult r) {
             // 工具自己构造的结果也要遵守行数上限
             return r.data() instanceof List<?> list && list.size() > AiTool.MAX_ROWS
-                    ? AiToolResult.rows(list, r.total() == null ? (long) list.size() : r.total()) : r;
+                    ? new AiToolResult(List.copyOf(list.subList(0, AiTool.MAX_ROWS)),
+                    r.total() == null ? (long) list.size() : r.total(), true, r.actions()) : r;
         }
         if (value instanceof List<?> list) {
             return AiToolResult.rows(list);

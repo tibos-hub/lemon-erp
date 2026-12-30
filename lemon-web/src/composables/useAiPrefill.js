@@ -1,6 +1,7 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAiStatus } from '@/api/ai/config'
+import { useCopilotStore } from '@/store/copilot'
 import { useUserStore } from '@/store/user'
 import { asPrefilled } from './useFormDrawer'
 
@@ -67,6 +68,7 @@ export function useAiExtractEnabled() {
 export function useAiPrefill(form, open, visible) {
   const route = useRoute()
   const router = useRouter()
+  const copilotStore = useCopilotStore()
   const warnings = ref([])
   const source = ref(null)
 
@@ -100,6 +102,17 @@ export function useAiPrefill(form, open, visible) {
     const result = takePending(form)
     if (result) apply(result)
   })
+
+  // 已停留在当前页面时，数字机器人直接广播预填结果即可原地弹出并填好表单
+  watch(
+    () => copilotStore.livePrefill,
+    (live) => {
+      if (!live || live.form !== form) return
+      copilotStore.clearLivePrefill(live.seq)
+      if (live.result) apply(live.result)
+    },
+    { immediate: true }
+  )
 
   // reactive：模板中直接用 ai.warnings、ai.cls(...)，可以作为 prop 传给表单子组件
   return reactive({ warnings, source, apply, clear, cls })

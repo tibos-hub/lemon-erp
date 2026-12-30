@@ -78,6 +78,6 @@ public class AiChatController {
     public SseEmitter send(@PathVariable Long id, @Valid @RequestBody AiSendRequest req, HttpServletResponse response) {
         response.setHeader("X-Accel-Buffering", "no");
         response.setHeader("Cache-Control", "no-cache");
-        return streamService.send(id, req.content());
+        return streamService.send(id, req.content(), req.context());
     }
 }

@@ -35,6 +35,11 @@
         <a-tag color="orange" :bordered="false" class="demo-tag">{{ $t('layout.demoMode') }}</a-tag>
       </a-tooltip>
       <MenuSearch :compact="layout === LayoutMode.TOP" />
+      <a-tooltip v-if="userStore.hasPerm('ai:chat:use')" :title="$t('ai.copilot.tooltip')">
+        <a-button type="text" class="header-btn" @click="copilotStore.toggle()">
+          <template #icon><RobotOutlined /></template>
+        </a-button>
+      </a-tooltip>
       <MessageBell />
       <LangSwitch btn-class="header-btn" />
       <a-tooltip :title="appStore.dark ? $t('layout.toLight') : $t('layout.toDark')">
@@ -101,6 +106,7 @@ import {
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  RobotOutlined,
   ShopOutlined,
   SkinOutlined,
   UserOutlined
@@ -115,6 +121,7 @@ import ThemeIcon from '@/components/ThemeIcon.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useAppStore } from '@/store/app'
 import { useConfigStore } from '@/store/config'
+import { useCopilotStore } from '@/store/copilot'
 import { useUserStore } from '@/store/user'
 import { buildBreadcrumbIndex } from '@/utils/menu'
 import { LayoutMode } from '@/utils/uiSettings'
@@ -136,6 +143,7 @@ const route = useRoute()
 const router = useRouter()
 const appStore = useAppStore()
 const configStore = useConfigStore()
+const copilotStore = useCopilotStore()
 const userStore = useUserStore()
 
 const { modules, activeModule, openModule } = useModuleNav()

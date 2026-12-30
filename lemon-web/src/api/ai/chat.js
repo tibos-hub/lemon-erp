@@ -13,10 +13,11 @@ export const getToolData = (messageId) => request.get(`/ai/chat/messages/${messa
 
 /**
  * 发送提问（SSE 流式回答）。事件：status { text, tool }、delta { text }、data { messageId, tool, label, data, total, truncated, error }、
- * done { messageId, usage, cancelled }、error { message }
+ * action { type, path, title, form, query, payload, auto }、done { messageId, usage, cancelled }、error { message }
  *
  * @param handlers { onEvent(name, data) }
  * @param signal   AbortSignal：停止生成
+ * @param context  可选的当前页面上下文（路由、页面标题、活跃表单元数据）
  */
-export const sendMessage = (id, content, handlers, signal) =>
-  streamSse(`/ai/chat/conversations/${id}/send`, { content }, handlers, signal)
+export const sendMessage = (id, content, handlers, signal, context = null) =>
+  streamSse(`/ai/chat/conversations/${id}/send`, context ? { content, context } : { content }, handlers, signal)

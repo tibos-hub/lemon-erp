@@ -78,6 +78,7 @@ import { Modal, message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { checkStandard, getCompany, saveCompany } from '@/api/system/company'
 import { useBizRules } from '@/composables/useBizRules'
+import { useCopilotForm } from '@/composables/useCopilotForm'
 import { AccountingStandard, TaxpayerType } from '@/constants/enums'
 import { useUserStore } from '@/store/user'
 
@@ -123,6 +124,40 @@ async function load() {
   }
 }
 onMounted(load)
+
+useCopilotForm({
+  key: 'system-company',
+  title: () => t('system.company.title'),
+  fields: () => [
+    { name: 'name', label: t('system.company.name'), type: 'string', required: true },
+    { name: 'taxNo', label: t('system.company.taxNo'), type: 'string' },
+    { name: 'legalPerson', label: t('system.company.legalPerson'), type: 'string' },
+    { name: 'phone', label: t('system.company.phone'), type: 'string' },
+    { name: 'address', label: t('system.company.address'), type: 'string' },
+    { name: 'bankName', label: t('system.company.bankName'), type: 'string' },
+    { name: 'bankAccount', label: t('system.company.bankAccount'), type: 'string' },
+    {
+      name: 'taxpayerType',
+      label: t('system.company.taxpayerType'),
+      type: 'enum',
+      options: Object.values(TaxpayerType).map((v) => ({ value: v, label: t(`system.company.taxpayer.${v}`) }))
+    },
+    {
+      name: 'accountingStandard',
+      label: t('system.company.accountingStandard'),
+      type: 'enum',
+      options: Object.values(AccountingStandard).map((v) => ({ value: v, label: t(`system.company.standard.${v}`) }))
+    }
+  ],
+  values: () => Object.fromEntries(FIELDS.map((f) => [f, form[f]])),
+  isOpen: () => true,
+  apply: (fields) => {
+    if (!canEdit.value) return
+    FIELDS.forEach((f) => {
+      if (fields[f] !== undefined) form[f] = fields[f]
+    })
+  }
+})
 
 function reset() {
   apply(saved.value)

@@ -68,4 +68,10 @@ public class AiProperties {
 
     /** 数据整理：进行中的任务超过这么久没有进展（如服务重启）视为中断，可以重新发起 */
     private Duration cleanseStaleAfter = Duration.ofMinutes(30);
+
+    /**
+     * 外部 Markdown 知识库目录（可选，如 /opt/lemon-erp/ai-knowledge）。
+     * 配置后优先加载并合并该目录下的 *.md 文件，方便部署后直接更新机器人记忆而无需重新打包
+     */
+    private String knowledgePath;
 }

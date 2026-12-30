@@ -54,7 +54,7 @@
               <div v-if="item.kind === 'user'" class="user-row">
                 <div class="user-bubble">{{ item.content }}</div>
               </div>
-              <ChatTurn v-else :turn="item" @toggle-data="toggleData" />
+              <ChatTurn v-else :turn="item" @toggle-data="toggleData" @run-action="runAction" />
             </template>
           </div>
         </div>
@@ -89,7 +89,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Modal } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -109,14 +109,17 @@ import {
   renameConversation,
   sendMessage
 } from '@/api/ai/chat'
+import { useCopilotStore } from '@/store/copilot'
 import { useUserStore } from '@/store/user'
 import { AiMessageRole } from '@/constants/enums'
 import ChatTurn from './ChatTurn.vue'
 import ConversationList from './ConversationList.vue'
 
-/** AI 问数：左侧本人的会话，右侧对话（SSE 流式回答，工具调用过程与数据表格） */
+/** AI 问数：左侧本人的会话，右侧对话（SSE 流式回答，工具调用过程、动作指令与数据表格） */
 const { t } = useI18n()
+const route = useRoute()
 const router = useRouter()
+const copilotStore = useCopilotStore()
 const userStore = useUserStore()
 const canConfig = computed(() => userStore.hasPerm('ai:config:list'))
 const examples = [t('ai.chat.example1'), t('ai.chat.example2'), t('ai.chat.example3'), t('ai.chat.example4')]
@@ -141,7 +144,7 @@ async function loadConversations() {
 }
 
 function newTurn(key, streamingTurn = false) {
-  return reactive({ kind: 'assistant', key, content: '', steps: [], streaming: streamingTurn, error: null, cancelled: false, tokens: null })
+  return reactive({ kind: 'assistant', key, content: '', steps: [], actions: [], streaming: streamingTurn, error: null, cancelled: false, tokens: null })
 }
 
 /** 消息历史 → 显示项：连续的模型 / 工具消息合并为一次回答，工具消息为查询过程中的一步（数据按需加载） */
@@ -224,7 +227,13 @@ async function ask(text) {
     scrollToBottom(true)
     controller = new AbortController()
     try {
-      await sendMessage(currentId.value, content, { onEvent: (name, data) => onEvent(turn, name, data) }, controller.signal)
+      await sendMessage(
+        currentId.value,
+        content,
+        { onEvent: (name, data) => onEvent(turn, name, data) },
+        controller.signal,
+        copilotStore.buildPageContext(route)
+      )
     } catch {
       // 请求失败（未开启、超过上限等）已提示：去掉这次的提问和空回答
       if (!turn.content && !turn.steps.length) items.value.splice(items.value.length - 2, 2)
@@ -261,6 +270,14 @@ function onEvent(turn, name, data) {
     }
     if (step) Object.assign(step, fields)
     else turn.steps.push(reactive({ key: `s${turn.steps.length}`, tool: data.tool, ...fields }))
+  } else if (name === 'action') {
+    const act = reactive({ ...data, executed: false })
+    turn.actions.push(act)
+    if (act.auto) {
+      copilotStore.executeAction(act, router).then((ok) => {
+        if (ok) act.executed = true
+      })
+    }
   } else if (name === 'done') {
     turn.tokens = (data.usage?.promptTokens || 0) + (data.usage?.completionTokens || 0)
     turn.estimated = data.usage?.estimated
@@ -273,6 +290,11 @@ function onEvent(turn, name, data) {
 
 function stop() {
   controller?.abort()
+}
+
+async function runAction(act) {
+  const ok = await copilotStore.executeAction(act, router)
+  if (ok) act.executed = true
 }
 
 // ---------------------------------------------------------------- 滚动：在底部附近时跟随新内容
